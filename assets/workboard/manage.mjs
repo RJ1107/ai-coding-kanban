@@ -49,14 +49,17 @@ export async function stop(){
  if(!fs.existsSync(marker))return {stopped:false,reason:'No owned server recorded'};
  const previous=JSON.parse(fs.readFileSync(marker,'utf8'));
  const info=await health(previous.port);
- if(!info){fs.unlinkSync(marker);return {stopped:false,reason:'Server is already offline'};}
+ if(!info){fs.rmSync(marker,{force:true});return {stopped:false,reason:'Server is already offline'};}
  if(info.workspaceId!==workspaceId||info.pid!==previous.pid)throw new Error('The recorded port now belongs to another process. Nothing was stopped.');
  process.kill(previous.pid,'SIGTERM');
  for(let i=0;i<30;i++){if(!await health(previous.port))break;await sleep(100);}
- fs.unlinkSync(marker);
+ fs.rmSync(marker,{force:true});
  return {stopped:true};
 }
-if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+const self=fileURLToPath(import.meta.url);
+const invoked=process.argv[1]&&(()=>{try{return fs.realpathSync(process.argv[1]);}catch{return path.resolve(process.argv[1]);}})();
+// Compare real paths: on macOS /tmp and /var are symlinks, and Node reports the resolved path for this module.
+if(invoked && (invoked===self||path.resolve(process.argv[1])===self)){
  try {if(process.argv[2]==='start')console.log(JSON.stringify(await start(process.argv[3])));else if(process.argv[2]==='stop')console.log(JSON.stringify(await stop()));else throw new Error('Use: node .agent-workboard/manage.mjs start|stop');}
  catch(error){console.error(error.message);process.exitCode=1;}
 }
